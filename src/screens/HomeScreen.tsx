@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -6,67 +6,105 @@ import {
   SafeAreaView,
   ScrollView,
   TouchableOpacity,
+  Image,
 } from 'react-native';
-
-const BEST_SELLING = [
-  { id: '1', name: 'Organic Bananas', unit: '1kg, Price', price: 2.99, icon: '🍌' },
-  { id: '2', name: 'Red Apple', unit: '1kg, Price', price: 3.49, icon: '🍎' },
-  { id: '3', name: 'Fresh Tomatoes', unit: '500g, Price', price: 4.19, icon: '🍅' },
-];
+import { useFocusEffect } from '@react-navigation/native';
+import { CATALOG_PRODUCTS } from '../data/catalog';
+import { DEFAULT_ADDRESS, loadAddress } from '../utils/userStorage';
 
 export default function HomeScreen({ navigation }: any) {
+  const [address, setAddress] = useState(DEFAULT_ADDRESS);
+  const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      loadAddress().then((savedAddr) => {
+        if (active) {
+          setAddress(savedAddr);
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }, [])
+  );
+
+  const handleAdd = (id: string) => {
+    setAddedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Location Header */}
-        <View style={styles.header}>
-          <Text style={styles.locationText}>📍 Dhaka, Banasree</Text>
-        </View>
+        {/* Top Location */}
+        <TouchableOpacity
+          style={styles.locationRow}
+          onPress={() => navigation.navigate('DeliveryAddress')}
+        >
+          <Text style={styles.pinIcon}>📍</Text>
+          <Text style={styles.locationText} numberOfLines={1}>
+            {address}
+          </Text>
+        </TouchableOpacity>
 
         {/* Section Title */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Best Selling</Text>
-          <Text style={styles.seeAll}>See all</Text>
+          <Text style={styles.sectionTitle}>All Products</Text>
+          <Text style={styles.countText}>{CATALOG_PRODUCTS.length} items</Text>
         </View>
 
-        {/* Products List */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.productsRow}
-        >
-          {BEST_SELLING.map((item) => (
-            <TouchableOpacity
-              key={item.id}
-              style={styles.productCard}
-              onPress={() =>
-                navigation.navigate('ProductDetails', { product: item })
-              }
-            >
-              <View style={styles.productImagePlaceholder}>
-                <Text style={styles.placeholderText}>{item.icon}</Text>
-              </View>
-              <Text style={styles.productName} numberOfLines={1}>
-                {item.name}
-              </Text>
-              <Text style={styles.productUnit}>{item.unit}</Text>
-              <View style={styles.cardBottom}>
-                <Text style={styles.productPrice}>${item.price.toFixed(2)}</Text>
-                <TouchableOpacity
-                  style={styles.addButton}
-                  onPress={() =>
-                    navigation.navigate('ProductDetails', { product: item })
-                  }
-                >
-                  <Text style={styles.addButtonText}>+</Text>
-                </TouchableOpacity>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        {/* Vertical Grid of All Products */}
+        <View style={styles.grid}>
+          {CATALOG_PRODUCTS.map((item) => {
+            const isAdded = !!addedIds[item.id];
+            return (
+              <TouchableOpacity
+                key={item.id}
+                style={styles.card}
+                activeOpacity={0.85}
+                onPress={() =>
+                  navigation.navigate('ProductDetails', { product: item })
+                }
+              >
+                <View style={styles.imageBox}>
+                  {item.image.startsWith('http') ? (
+                    <Image
+                      source={{ uri: item.image }}
+                      style={styles.productImage}
+                      resizeMode="contain"
+                    />
+                  ) : (
+                    <Text style={styles.emojiImage}>{item.image}</Text>
+                  )}
+                </View>
+
+                <Text style={styles.productName} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                <Text style={styles.productUnit} numberOfLines={1}>
+                  {item.unit}
+                </Text>
+
+                <View style={styles.cardFooter}>
+                  <Text style={styles.productPrice}>{item.price}</Text>
+                  <TouchableOpacity
+                    style={[styles.addButton, isAdded && styles.addButtonActive]}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      handleAdd(item.id);
+                    }}
+                  >
+                    <Text style={styles.addIcon}>{isAdded ? '✓' : '+'}</Text>
+                  </TouchableOpacity>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -74,49 +112,84 @@ export default function HomeScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFF' },
-  scrollContent: { padding: 20, paddingBottom: 100 },
-  header: { alignItems: 'center', marginBottom: 20 },
-  locationText: { fontSize: 16, fontWeight: '600', color: '#4C4F4D' },
+  scrollContent: {
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 32,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 20,
+    paddingHorizontal: 12,
+  },
+  pinIcon: { fontSize: 16 },
+  locationText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#4C4F4D',
+  },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
+    alignItems: 'baseline',
+    marginBottom: 16,
   },
-  sectionTitle: { fontSize: 20, fontWeight: 'bold', color: '#181725' },
-  seeAll: { fontSize: 15, fontWeight: '600', color: '#53B175' },
-  productsRow: { paddingRight: 10 },
-  productCard: {
-    width: 165,
+  sectionTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#181725',
+  },
+  countText: {
+    fontSize: 14,
+    color: '#7C7C7C',
+    fontWeight: '600',
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 14,
+  },
+  card: {
+    width: '48.2%',
     borderWidth: 1,
     borderColor: '#E2E2E2',
     borderRadius: 18,
     padding: 14,
-    marginRight: 14,
     backgroundColor: '#FFF',
   },
-  productImagePlaceholder: {
-    height: 90,
-    backgroundColor: '#F2F3F2',
-    borderRadius: 14,
+  imageBox: {
+    height: 92,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
-  placeholderText: { fontSize: 38 },
+  emojiImage: { fontSize: 52 },
+  productImage: { width: 84, height: 84 },
   productName: {
     fontSize: 15,
     fontWeight: 'bold',
     color: '#181725',
-    marginBottom: 4,
   },
-  productUnit: { fontSize: 12, color: '#7C7C7C', marginBottom: 14 },
-  cardBottom: {
+  productUnit: {
+    fontSize: 12,
+    color: '#7C7C7C',
+    marginTop: 4,
+  },
+  cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginTop: 14,
   },
-  productPrice: { fontSize: 16, fontWeight: 'bold', color: '#181725' },
+  productPrice: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#181725',
+  },
   addButton: {
     width: 38,
     height: 38,
@@ -125,5 +198,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  addButtonText: { color: '#FFF', fontSize: 20, fontWeight: 'bold' },
+  addButtonActive: {
+    backgroundColor: '#3A8E58',
+  },
+  addIcon: {
+    color: '#FFF',
+    fontSize: 22,
+    fontWeight: 'bold',
+    lineHeight: 24,
+  },
 });

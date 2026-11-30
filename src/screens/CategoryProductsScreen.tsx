@@ -1,106 +1,90 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   StyleSheet,
   Text,
   View,
   SafeAreaView,
-  FlatList,
+  ScrollView,
   TouchableOpacity,
 } from 'react-native';
-
-interface CategoryProduct {
-  id: string;
-  name: string;
-  unit: string;
-  price: number;
-  icon: string;
-}
-
-const CATEGORY_ITEMS_MAP: Record<string, CategoryProduct[]> = {
-  'Fresh Fruits & Vegetable': [
-    { id: '101', name: 'Organic Bananas', unit: '1kg, Price', price: 2.99, icon: '🍌' },
-    { id: '102', name: 'Red Apple', unit: '1kg, Price', price: 3.49, icon: '🍎' },
-    { id: '103', name: 'Fresh Tomatoes', unit: '500g, Price', price: 4.19, icon: '🍅' },
-    { id: '104', name: 'Bell Pepper Red', unit: '500g, Price', price: 4.99, icon: '🫑' },
-  ],
-  'Beverages': [
-    { id: '201', name: 'Diet Coke', unit: '355ml, Price', price: 1.99, icon: '🥤' },
-    { id: '202', name: 'Sprite Can', unit: '325ml, Price', price: 1.50, icon: '🥫' },
-    { id: '203', name: 'Apple & Grape Juice', unit: '2L, Price', price: 15.99, icon: '🧃' },
-    { id: '204', name: 'Orange Juice', unit: '2L, Price', price: 14.50, icon: '🍊' },
-  ],
-};
-
-const DEFAULT_PRODUCTS: CategoryProduct[] = [
-  { id: '301', name: 'Organic Egg Chicken Red', unit: '4pcs, Price', price: 1.99, icon: '🥚' },
-  { id: '302', name: 'Organic Milk', unit: '1L, Price', price: 2.49, icon: '🥛' },
-  { id: '303', name: 'Mayonnaises Eggless', unit: '330ml, Price', price: 4.99, icon: '🫙' },
-  { id: '304', name: 'Beef Bone', unit: '1kg, Price', price: 9.99, icon: '🥩' },
-];
+import { CATALOG_PRODUCTS, CategoryName } from '../data/catalog';
 
 export default function CategoryProductsScreen({ navigation, route }: any) {
-  const categoryTitle: string = route?.params?.categoryTitle || 'Fresh Fruits & Vegetable';
-  const products = CATEGORY_ITEMS_MAP[categoryTitle] || DEFAULT_PRODUCTS;
+  const category: CategoryName =
+    route?.params?.category || 'Fresh Fruits & Vegetable';
+  const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
+
+  const items = useMemo(
+    () => CATALOG_PRODUCTS.filter((item) => item.category === category),
+    [category]
+  );
+
+  const toggleAdd = (id: string) => {
+    setAddedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   return (
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
-          style={styles.backButton}
+          style={styles.backBtn}
           onPress={() => navigation.goBack()}
         >
           <Text style={styles.backIcon}>‹</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle} numberOfLines={1}>
-          {categoryTitle}
+          {category}
         </Text>
-        <TouchableOpacity
-          style={styles.filterButton}
-          onPress={() => navigation.navigate('Filters')}
-        >
-          <Text style={styles.filterIcon}>⚙️</Text>
-        </TouchableOpacity>
+        <View style={styles.placeholder} />
       </View>
 
-      {/* Products Grid */}
-      <FlatList
-        data={products}
-        keyExtractor={(item) => item.id}
-        numColumns={2}
-        columnWrapperStyle={styles.row}
-        contentContainerStyle={styles.listContent}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.card}
-            onPress={() =>
-              navigation.navigate('ProductDetails', { product: item })
-            }
-          >
-            <View style={styles.imageBox}>
-              <Text style={styles.productIcon}>{item.icon}</Text>
-            </View>
+      >
+        <Text style={styles.countLabel}>{items.length} products</Text>
 
-            <Text style={styles.productName} numberOfLines={1}>
-              {item.name}
-            </Text>
-            <Text style={styles.productUnit}>{item.unit}</Text>
-
-            <View style={styles.cardBottom}>
-              <Text style={styles.productPrice}>${item.price.toFixed(2)}</Text>
+        <View style={styles.grid}>
+          {items.map((item) => {
+            const isAdded = !!addedIds[item.id];
+            return (
               <TouchableOpacity
-                style={styles.addButton}
+                key={item.id}
+                style={styles.card}
+                activeOpacity={0.85}
                 onPress={() =>
                   navigation.navigate('ProductDetails', { product: item })
                 }
               >
-                <Text style={styles.addButtonText}>+</Text>
+                <View style={styles.imageBox}>
+                  <Text style={styles.emoji}>{item.image}</Text>
+                </View>
+
+                <Text style={styles.name} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                <Text style={styles.unit} numberOfLines={1}>
+                  {item.unit}
+                </Text>
+
+                <View style={styles.footer}>
+                  <Text style={styles.price}>{item.price}</Text>
+                  <TouchableOpacity
+                    style={[styles.addBtn, isAdded && styles.addBtnActive]}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      toggleAdd(item.id);
+                    }}
+                  >
+                    <Text style={styles.addText}>{isAdded ? '✓' : '+'}</Text>
+                  </TouchableOpacity>
+                </View>
               </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        )}
-      />
+            );
+          })}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -111,12 +95,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: '#F2F3F2',
   },
-  backButton: {
+  backBtn: {
     width: 36,
     height: 36,
     justifyContent: 'center',
@@ -125,23 +109,31 @@ const styles = StyleSheet.create({
   backIcon: { fontSize: 28, color: '#181725', fontWeight: '600' },
   headerTitle: {
     flex: 1,
+    textAlign: 'center',
     fontSize: 18,
     fontWeight: 'bold',
     color: '#181725',
-    textAlign: 'center',
-    marginHorizontal: 8,
   },
-  filterButton: {
-    width: 36,
-    height: 36,
-    justifyContent: 'center',
-    alignItems: 'flex-end',
+  placeholder: { width: 36 },
+  scrollContent: {
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 32,
   },
-  filterIcon: { fontSize: 18 },
-  listContent: { padding: 18, paddingBottom: 40 },
-  row: { justifyContent: 'space-between', marginBottom: 14 },
+  countLabel: {
+    fontSize: 13,
+    color: '#7C7C7C',
+    fontWeight: '600',
+    marginBottom: 14,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 14,
+  },
   card: {
-    width: '48%',
+    width: '48.2%',
     borderWidth: 1,
     borderColor: '#E2E2E2',
     borderRadius: 18,
@@ -150,27 +142,21 @@ const styles = StyleSheet.create({
   },
   imageBox: {
     height: 86,
-    backgroundColor: '#F2F3F2',
-    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
-  productIcon: { fontSize: 38 },
-  productName: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#181725',
-    marginBottom: 3,
-  },
-  productUnit: { fontSize: 12, color: '#7C7C7C', marginBottom: 12 },
-  cardBottom: {
+  emoji: { fontSize: 48 },
+  name: { fontSize: 15, fontWeight: 'bold', color: '#181725' },
+  unit: { fontSize: 12, color: '#7C7C7C', marginTop: 4 },
+  footer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginTop: 14,
   },
-  productPrice: { fontSize: 16, fontWeight: 'bold', color: '#181725' },
-  addButton: {
+  price: { fontSize: 17, fontWeight: 'bold', color: '#181725' },
+  addBtn: {
     width: 38,
     height: 38,
     borderRadius: 14,
@@ -178,5 +164,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  addButtonText: { color: '#FFF', fontSize: 20, fontWeight: 'bold' },
+  addBtnActive: { backgroundColor: '#3A8E58' },
+  addText: {
+    color: '#FFF',
+    fontSize: 22,
+    fontWeight: 'bold',
+    lineHeight: 24,
+  },
 });
